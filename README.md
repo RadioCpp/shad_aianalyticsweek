@@ -51,3 +51,9 @@ Requires Python 3.10+ and a g++ version that supports C++20. Section 2 of `B_inh
 - `B_inheritance/data/train.csv` is 50 MB and `test.csv` is 22 MB. GitHub accepts files up to 100 MB but warns about files over 50 MB. Git LFS is an option if needed.
 - Task B includes two submissions and a description of the test-label leak. Consider this when publishing the repository.
 - Statements were transcribed from screenshots, so minor wording differences from the contest page are possible. The original screenshots are included beside them.
+
+## Final Assignment
+
+| Task | Directory | Approach |
+|---|---|---|
+| A. Methodological context | `final/A_methodological_context/` | 9 method cards covering all 5 business cases: metric decomposition, STL + change points, switchback, cluster-randomized experiment, staggered DiD, synthetic control, ITS/CausalImpact, fuzzy RDD, tie-breaker design |
