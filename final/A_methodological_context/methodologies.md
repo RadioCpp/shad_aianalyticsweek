@@ -350,27 +350,34 @@ do_not_use_when:
   - Spillovers - demand or logistics capacity shifted between treated and comparison regions, or comparison regions had their own changes in the same weeks.
   - Classic two-way fixed effects with staggered timing and heterogeneous effects gives biased estimates (negative weights) and must not be used as the main estimator.
   - Only 7 treated units - asymptotic cluster-robust errors are unreliable, inference needs wild bootstrap or randomization inference.
+  - Transfer to other regions - the ATT is valid only for regions similar to the selected ones (high last-mile cost); it must not be extrapolated to regions with cheaper logistics, higher income or stronger competition without a heterogeneity model or a new randomized geo test.
 
 required_data:
   - Unit of observation - region x week.
   - Period - at least 26-52 weeks before the earliest launch (to see pre-trends and seasonality) and all weeks after launch.
   - Fields - region_id, treated flag, launch week per region (cohort), delivery price actually paid.
   - Outcomes - orders, GMV, delivery revenue, logistics cost per order, contribution margin; secondary - conversion, basket size, order frequency.
+  - Unit economics per region x week - marketplace commission (take rate) on GMV, delivery subsidies and promo costs, share of courier vs pickup-point orders, so that margin includes the commission lost with cancelled orders.
+  - Same weeks of the previous year for all regions, to remove region-specific seasonality.
   - Covariates - audience income, logistics density, assortment, delivery time, competitor presence, used to select comparable control regions and for conditional parallel trends.
 
 procedure:
   - Define outcomes (logs or per-capita), cohorts by launch week, and the control group (never-treated and not-yet-treated regions, optionally restricted to regions matched on pre-period metrics and characteristics).
   - Plot raw trends for treated and control regions and estimate an event study with leads and lags to inspect pre-trends.
   - Estimate group-time effects ATT(g,t) with the Callaway-Sant'Anna doubly robust estimator with covariates, aggregate them into event-time dynamics and an overall ATT, separately for each outcome.
-  - Compute the business result - change in margin = change in delivery revenue + change in orders x margin per order - change in logistics cost; derive the implied price elasticity of orders.
+  - Handle different regional trends and seasonality - use year-over-year outcomes (this week vs the same week last year) or a triple difference (treated vs control x this year vs last year); region-specific linear trends as a sensitivity analysis.
+  - Compute the business result - change in margin = change in delivery revenue + change in GMV x take rate - change in logistics cost and delivery subsidies; derive the implied price elasticity of orders and the break-even elasticity at which extra delivery revenue exactly offsets the lost orders.
   - Estimate heterogeneity by region characteristics (income, logistics density) to judge transferability to other regions.
   - Compute uncertainty with wild cluster bootstrap by region and randomization inference (permuting treatment status across regions).
+  - Decide - keep the new price if the confidence interval of the margin effect is above zero and the order loss stays within an agreed guardrail; stop (roll back) if the margin interval is below zero; if the interval contains zero, keep measuring or roll back in part of the regions to get more variation; decide per region where the heterogeneity is large.
+  - Expansion - do not extrapolate; roll out to new regions as a randomized geo experiment (randomly chosen regions within strata of last-mile cost get the new price, matched controls do not) to measure the effect where it will be applied.
 
 checks:
   - Pre-trend check - lead coefficients jointly close to zero; HonestDiD sensitivity shows how large a violation of parallel trends would overturn the conclusion.
   - Placebo - fake launch dates in the pre-period and placebo outcomes that the delivery price cannot affect.
   - Robustness - alternative control groups (never-treated only, matched regions), with and without covariates, excluding neighbouring regions (spillovers), leave-one-treated-region-out.
   - Uncertainty - region-clustered bootstrap confidence intervals and randomization-inference p-values, given only 7 treated regions.
+  - Data and substitution checks - the delivery price actually paid changed only in treated regions from their launch dates; no shift of orders to pickup points or to neighbouring regions (cross-region orders, delivery-method mix); margin components reconcile with finance data.
 
 sources:
   - https://arxiv.org/abs/1803.09015
@@ -425,6 +432,7 @@ procedure:
   - Compute weekly effects as treated minus synthetic after launch, align regions in event time and aggregate them.
   - Run in-space placebos (apply the method to every donor), compute the post/pre RMSPE ratio and permutation p-values; optionally conformal confidence intervals.
   - Translate the effects into the margin trade-off (delivery revenue gain vs lost orders and GMV).
+  - Use the per-region effects for the decision - keep the price in regions where the margin effect is clearly positive, roll it back where it is negative, and explain differences by region characteristics (last-mile cost, income, competitors) to choose which other regions are candidates for a randomized geo test.
 
 checks:
   - Assumption check - pre-period fit quality (RMSPE, visual) and holdout validation - fit on the early pre-period and predict the last 8-12 pre-period weeks.
