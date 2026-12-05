@@ -57,3 +57,4 @@ Requires Python 3.10+ and a g++ version that supports C++20. Section 2 of `B_inh
 | Task | Directory | Approach |
 |---|---|---|
 | A. Methodological context | `final/A_methodological_context/` | 9 method cards covering all 5 business cases: metric decomposition, STL + change points, switchback, cluster-randomized experiment, staggered DiD, synthetic control, ITS/CausalImpact, fuzzy RDD, tie-breaker design |
+| B. Experiments | `final/B_experiments/` | CUPED with protocol θ, Welch 95% CI, one-sided complaint bound, sample-size plan; only exp_03 launches |
