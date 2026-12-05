@@ -324,33 +324,37 @@ sources:
 name: Difference-in-differences with staggered adoption (event study)
 
 description: >
-  Quasi-experimental method for non-random rollouts. It compares the change of the
-  outcome in treated units before and after launch with the change in comparable units
-  that were not treated (never-treated or not-yet-treated) over the same calendar weeks.
-  Heterogeneity-robust estimators (Callaway-Sant'Anna, Sun-Abraham, imputation) handle
-  launch dates that differ between units, which biases classic two-way fixed effects.
-  Typical case is Yandex Market, where the delivery price was raised in seven
-  purposefully selected regions with high last-mile cost and different launch dates.
+  Quasi-experimental method for changes that were rolled out to some units without
+  randomization, when an A/B test was not run and cannot be run retroactively. A simple
+  before/after comparison mixes the effect with trend and seasonality, and a simple
+  comparison of treated and untreated units mixes it with their initial differences.
+  DiD removes both by comparing the change in treated units after launch with the change
+  in comparable untreated (never-treated or not-yet-treated) units over the same
+  calendar weeks. Heterogeneity-robust estimators (Callaway-Sant'Anna, Sun-Abraham,
+  imputation) handle launch dates that differ between units. Typical case is Yandex
+  Market, where the delivery price was raised in seven purposefully selected regions
+  with different launch dates.
 
 goal: >
-  Estimate the average effect on the treated regions (ATT) of the delivery price change
-  on orders, GMV, delivery revenue, logistics cost and margin, with week-by-week dynamics
-  since launch, and turn it into a business answer - does the extra delivery revenue
-  compensate the lost orders and margin, and can the result be transferred to other
-  regions.
+  Estimate the causal effect of the change on the treated regions (ATT) for orders, GMV,
+  delivery revenue, logistics cost and margin, with week-by-week dynamics since launch,
+  and answer the business question - does the extra delivery revenue compensate the lost
+  orders, should the new price be kept, stopped or expanded, and what can and cannot be
+  concluded about other regions.
 
 use_when:
-  - The treatment is applied to groups at known dates and there is panel data before and after launch for treated and untreated groups.
-  - Untreated (or not-yet-treated) regions plausibly show the trend the treated regions would have had without the change - pre-period trends are parallel after conditioning on covariates.
-  - Launch dates differ between units (staggered adoption), so cohort-specific estimators are required.
+  - A change was applied to some units (regions) at known dates without randomization, and other units stayed untreated or were treated later, so a comparison group exists.
+  - Panel data unit x week is available before and after each launch; launch dates may differ between units (staggered adoption), which is handled by cohort-specific (group-time) estimators.
+  - Treated units may differ from the others in level, trend and seasonality because they were chosen on purpose - the design removes these differences with seasonal (year-over-year) differencing, covariates and matched or reweighted comparison units, and the remaining pre-launch dynamics are checked with an event study.
+  - The number of treated units may be small (a handful of regions) if inference uses randomization inference or wild cluster bootstrap instead of asymptotic standard errors.
 
 do_not_use_when:
-  - Key assumption violated - parallel trends; regions were selected because of high last-mile cost, so if their order trends or seasonality already diverged before launch, the estimate is biased.
-  - Anticipation - users or sellers reacted to an announced price change before the launch date.
-  - Spillovers - demand or logistics capacity shifted between treated and comparison regions, or comparison regions had their own changes in the same weeks.
-  - Classic two-way fixed effects with staggered timing and heterogeneous effects gives biased estimates (negative weights) and must not be used as the main estimator.
-  - Only 7 treated units - asymptotic cluster-robust errors are unreliable, inference needs wild bootstrap or randomization inference.
-  - Transfer to other regions - the ATT is valid only for regions similar to the selected ones (high last-mile cost); it must not be extrapolated to regions with cheaper logistics, higher income or stronger competition without a heterogeneity model or a new randomized geo test.
+  - Key assumption violated - parallel trends. The method assumes that without the change treated and comparison units would have moved in parallel (after seasonal adjustment and conditioning on covariates). If pre-launch lead coefficients stay non-zero for every reasonable comparison group, the estimate is biased - use synthetic control instead or report the result only as a hypothesis.
+  - Anticipation - units reacted before the official launch date (the change was announced in advance), so the pre-period is contaminated.
+  - Spillovers - the treatment changes outcomes of comparison units (demand or logistics capacity moves to neighbouring regions), so they no longer show the no-treatment path.
+  - Another change (marketing campaign, competitor entry, assortment or logistics change) hit only the treated units in the same weeks - its effect cannot be separated from the treatment.
+  - There are no untreated or not-yet-treated units or no pre-launch data (the change was launched everywhere at once) - use interrupted time series instead.
+  - The estimate is needed for units unlike the treated ones - DiD gives the effect on the treated (ATT), not a forecast for regions with different logistics cost, income or competition; transfer needs a heterogeneity analysis and a randomized geo rollout.
 
 required_data:
   - Unit of observation - region x week.
@@ -362,13 +366,15 @@ required_data:
   - Covariates - audience income, logistics density, assortment, delivery time, competitor presence, used to select comparable control regions and for conditional parallel trends.
 
 procedure:
-  - Define outcomes (logs or per-capita), cohorts by launch week, and the control group (never-treated and not-yet-treated regions, optionally restricted to regions matched on pre-period metrics and characteristics).
+  - Choose the comparison - never-treated and not-yet-treated regions; because the treated regions were selected on purpose, restrict or reweight the comparison group to regions similar in the selection variables and in pre-launch dynamics (matched comparison regions, synthetic control). A plain before/after or treated-versus-all-others comparison is not a valid estimate.
+  - Define outcomes (logs or per-capita) and cohorts by launch week.
   - Plot raw trends for treated and control regions and estimate an event study with leads and lags to inspect pre-trends.
-  - Estimate group-time effects ATT(g,t) with the Callaway-Sant'Anna doubly robust estimator with covariates, aggregate them into event-time dynamics and an overall ATT, separately for each outcome.
+  - Estimate group-time effects ATT(g,t) with the Callaway-Sant'Anna doubly robust estimator with covariates, aggregate them into event-time dynamics and an overall ATT, separately for each outcome. Do not use the classic two-way fixed effects regression as the main estimator - with different launch dates and heterogeneous effects it uses already-treated regions as controls (negative weights).
   - Handle different regional trends and seasonality - use year-over-year outcomes (this week vs the same week last year) or a triple difference (treated vs control x this year vs last year); region-specific linear trends as a sensitivity analysis.
   - Compute the business result - change in margin = change in delivery revenue + change in GMV x take rate - change in logistics cost and delivery subsidies; derive the implied price elasticity of orders and the break-even elasticity at which extra delivery revenue exactly offsets the lost orders.
   - Estimate heterogeneity by region characteristics (income, logistics density) to judge transferability to other regions.
-  - Compute uncertainty with wild cluster bootstrap by region and randomization inference (permuting treatment status across regions).
+  - Compute uncertainty with wild cluster bootstrap by region and randomization inference (permuting treatment status across regions) - with a handful of treated regions asymptotic cluster-robust errors are unreliable.
+  - State the conclusion - if leads are flat, placebos show nothing and estimates agree across comparison groups and with synthetic control, report a causal effect for the treated regions with its interval; otherwise report it as a hypothesis and name the assumption that failed. The raw before/after change is never reported as the effect.
   - Decide - keep the new price if the confidence interval of the margin effect is above zero and the order loss stays within an agreed guardrail; stop (roll back) if the margin interval is below zero; if the interval contains zero, keep measuring or roll back in part of the regions to get more variation; decide per region where the heterogeneity is large.
   - Expansion - do not extrapolate; roll out to new regions as a randomized geo experiment (randomly chosen regions within strata of last-mile cost get the new price, matched controls do not) to measure the effect where it will be applied.
 
@@ -376,7 +382,8 @@ checks:
   - Pre-trend check - lead coefficients jointly close to zero; HonestDiD sensitivity shows how large a violation of parallel trends would overturn the conclusion.
   - Placebo - fake launch dates in the pre-period and placebo outcomes that the delivery price cannot affect.
   - Robustness - alternative control groups (never-treated only, matched regions), with and without covariates, excluding neighbouring regions (spillovers), leave-one-treated-region-out.
-  - Uncertainty - region-clustered bootstrap confidence intervals and randomization-inference p-values, given only 7 treated regions.
+  - Uncertainty - region-clustered bootstrap confidence intervals and randomization-inference p-values, because the number of treated regions is small.
+  - Concurrent events - check the calendar of campaigns, competitor and logistics changes for events that hit only treated or only comparison regions in the launch weeks.
   - Data and substitution checks - the delivery price actually paid changed only in treated regions from their launch dates; no shift of orders to pickup points or to neighbouring regions (cross-region orders, delivery-method mix); margin components reconcile with finance data.
 
 sources:
@@ -408,19 +415,19 @@ goal: >
   heterogeneity and whether the result can be transferred to other regions.
 
 use_when:
-  - There are few treated units, many potential control units and a long pre-period.
-  - The treated units' pre-launch trajectories can be reproduced by a weighted combination of donors (good pre-period fit).
-  - Data is aggregated (region x week) and the intervention dates are known.
+  - A few units (one to a dozen regions) were treated, they were chosen on purpose and differ from the average untreated unit in level, trend or seasonality, so a simple control group does not satisfy parallel trends.
+  - Many untreated units are available as donors, and each treated unit has a pre-launch history long enough to fit and validate the weights (ideally a full seasonal cycle of weekly data).
+  - Launch dates are known and may differ between treated units - each unit gets its own synthetic control fitted on its own pre-period, and effects are aligned in event time.
 
 do_not_use_when:
   - Key assumption violated - the synthetic control that tracked the treated region before launch would keep tracking it without the treatment; region-specific shocks after the launch or a changed relationship between regions bias the estimate.
-  - The treated region lies outside the range of donors (for example the highest last-mile cost), the pre-period fit is poor; use augmented SCM or synthetic DiD, or do not draw conclusions.
-  - Donor regions are affected by the treatment (spillovers) or had their own interventions.
-  - The pre-period is short or the weekly series are very noisy.
+  - No weighted combination of donors reproduces the treated unit before launch even with augmented SCM or synthetic DiD (the unit is outside the range of the donors) - the pre-period fit is poor and no causal conclusion should be drawn.
+  - Donor regions are affected by the treatment (spillovers) or had their own interventions in the post-period.
+  - The pre-launch history is too short or too noisy to fit and validate the weights (only a handful of pre-period weeks).
 
 required_data:
   - Unit of observation - region x week.
-  - Period - at least 52 weeks before each region's launch (to cover annual seasonality) and all weeks after it.
+  - Period - all available weeks before each region's launch (ideally 52 or more to cover annual seasonality) and all weeks after it.
   - Outcomes - orders, GMV, delivery revenue, margin, logistics cost per order.
   - Predictors - audience characteristics, logistics density, assortment, delivery times, pre-period averages of outcomes.
   - Donor pool list with exclusion flags for regions with their own changes or bordering treated regions.
@@ -474,13 +481,13 @@ goal: >
   untreated regions are similar enough for the result to be transferred to them.
 
 use_when:
-  - Treatment was assigned by a known rule or by judgement based on observable characteristics (high last-mile cost), so the selection variables are measured.
+  - Treatment was assigned by a known rule or by judgement based on observable characteristics (for example logistics cost), and these selection variables are measured for treated and untreated units.
   - There is a pool of untreated units large enough to find close matches, and a pre-period long enough (at least a year of weekly data) to match on trends and seasonality.
   - Treated and untreated units differ in levels or trends before the launch, so a simple DiD over all regions fails the pre-trend check.
 
 do_not_use_when:
   - Key assumption violated - selection on observables (conditional parallel trends); if regions were chosen because of unobserved factors that also drive future orders (a planned local competitor entry, expected logistics changes), matching cannot remove the bias.
-  - No overlap - treated regions are extreme in the selection variable (the highest last-mile cost) and have no comparable untreated regions; matches are poor and estimates extrapolate, use synthetic control instead.
+  - No overlap - no untreated units have values of the selection variables close to the treated ones, so balance cannot be reached; matched estimates then extrapolate - use synthetic control or restrict the conclusion to the treated units that can be matched.
   - Matching on post-launch variables or on outcomes affected by the treatment, which introduces bias.
   - Very few candidate regions - matching discards most of the data and leaves too little power.
 
