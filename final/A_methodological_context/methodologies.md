@@ -450,6 +450,71 @@ sources:
 
 <!-- METHOD_START -->
 
+## Matched comparison regions with difference-in-differences (covariate balancing)
+
+```yaml
+name: Matched comparison regions with difference-in-differences (propensity / covariate balancing)
+
+description: >
+  Design-stage method for interventions that were targeted at purposefully selected
+  units. Before estimating the effect, every treated unit gets comparison units that were
+  similar to it before the launch - in the characteristics that drove the selection and
+  in the pre-period level, trend and seasonality of the outcomes - using propensity
+  score, Mahalanobis or coarsened exact matching, or entropy balancing weights. The
+  effect is then estimated by difference-in-differences on the matched sample. Typical
+  case is Yandex Market, where the delivery price was raised in seven regions chosen
+  because of high last-mile cost, so a plain comparison with all other regions confuses
+  the price effect with initial differences between regions.
+
+goal: >
+  Remove the selection bias caused by the non-random choice of regions, so that
+  treated and comparison regions are balanced on last-mile cost, income, logistics
+  density, assortment and pre-period dynamics; estimate the effect of the price change
+  on orders, GMV, delivery revenue and margin for the treated regions, and show which
+  untreated regions are similar enough for the result to be transferred to them.
+
+use_when:
+  - Treatment was assigned by a known rule or by judgement based on observable characteristics (high last-mile cost), so the selection variables are measured.
+  - There is a pool of untreated units large enough to find close matches, and a pre-period long enough (at least a year of weekly data) to match on trends and seasonality.
+  - Treated and untreated units differ in levels or trends before the launch, so a simple DiD over all regions fails the pre-trend check.
+
+do_not_use_when:
+  - Key assumption violated - selection on observables (conditional parallel trends); if regions were chosen because of unobserved factors that also drive future orders (a planned local competitor entry, expected logistics changes), matching cannot remove the bias.
+  - No overlap - treated regions are extreme in the selection variable (the highest last-mile cost) and have no comparable untreated regions; matches are poor and estimates extrapolate, use synthetic control instead.
+  - Matching on post-launch variables or on outcomes affected by the treatment, which introduces bias.
+  - Very few candidate regions - matching discards most of the data and leaves too little power.
+
+required_data:
+  - Unit of observation - region x week; unit of matching - region.
+  - Period - 52+ weeks before the earliest launch for matching and pre-trend checks, plus all weeks after each region's launch date.
+  - Selection variables - last-mile logistics cost per order, delivery price before the change, distance to warehouses, logistics density.
+  - Region characteristics - audience income, population, share of pickup points, assortment breadth, delivery time, competitor presence.
+  - Pre-period outcomes - orders, GMV, delivery revenue, margin, their trend and seasonal profile; launch week per treated region.
+
+procedure:
+  - List the variables that drove the selection of the seven regions and the outcomes' pre-period dynamics; exclude neighbouring regions that may receive spillover demand.
+  - Estimate the propensity of being selected from pre-launch characteristics, or compute balancing weights (entropy balancing) directly on these characteristics and pre-period outcomes.
+  - Match each treated region to 2-5 comparison regions (nearest neighbour with caliper, with replacement), or apply the weights; check overlap of propensity scores.
+  - Check balance - standardized mean differences of every covariate and pre-period outcome below 0.1, similar pre-period trends and seasonal profiles.
+  - Estimate the effect by event-study DiD on the matched sample, aligning each treated region with its matches at its own launch date (stacked DiD), for orders, GMV, delivery revenue, logistics cost and margin.
+  - Compute uncertainty with a bootstrap that repeats matching and estimation, or randomization inference over treated regions.
+  - Compare with the unmatched DiD and synthetic control estimates and use the propensity model to list untreated regions with similar characteristics as candidates for expansion through a randomized geo test.
+
+checks:
+  - Assumption check - covariate balance table before and after matching, overlap of propensity scores, flat pre-trends (leads near zero) on the matched sample.
+  - Placebo - fake launch dates in the pre-period and a placebo outcome that delivery price cannot affect.
+  - Robustness - different matching methods, calipers and numbers of matches, adding or removing covariates, leave-one-treated-region-out; sensitivity to hidden bias (Rosenbaum bounds).
+  - Uncertainty - bootstrap confidence intervals that include the matching step, report the effective number of comparison regions.
+
+sources:
+  - https://doi.org/10.1093/pan/mpr025
+  - https://doi.org/10.1214/09-STS313
+```
+
+<!-- METHOD_END -->
+
+<!-- METHOD_START -->
+
 ## Interrupted time series / Bayesian structural time series (CausalImpact)
 
 ```yaml
@@ -463,7 +528,9 @@ description: >
   forecast the counterfactual after the launch; the difference between actual and
   forecast is the effect. Typical case is the new recommendation algorithm in Yandex
   Music launched for all users at once, while a large advertising campaign ran and
-  popular albums were released.
+  popular albums were released. The same model is used per region when only a few
+  regions are treated, as in the Yandex Market delivery price case - untreated regions
+  serve as control series, and each treated region gets its own counterfactual.
 
 goal: >
   Estimate the change in listening time, tracks played, retention and subscription
@@ -475,6 +542,7 @@ use_when:
   - The intervention has a single sharp date and affects all users, and a long pre-period (18 months of daily data) with stable patterns is available.
   - There are control series that predict the outcome but are not affected by the intervention (listening from search and own library, surfaces without the new ranking, installs from channels not used by the campaign), and other events are known and dated.
   - The effect is expected to appear immediately or with a known ramp-up.
+  - A few units are treated at different dates (regions with a new delivery price) and many untreated units can serve as control series; the model is fitted per treated unit at its own launch date.
 
 do_not_use_when:
   - Key assumption violated - without the launch the pre-period model (trend, seasonality and relation to control series) would have continued to hold, and control series are not affected by the algorithm; an unmodelled concurrent shock (the advertising campaign, popular releases) or a covariate affected by recommendations biases the estimate.
