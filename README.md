@@ -60,3 +60,4 @@ Requires Python 3.10+ and a g++ version that supports C++20. Section 2 of `B_inh
 | B. Experiments | `final/B_experiments/` | CUPED with protocol θ, Welch 95% CI, one-sided complaint bound, sample-size plan; only exp_03 launches; 100/100 |
 | C. Honest recommendations | `final/C_honest_recommendations/` | NDCG/AUC without sklearn, leak check, LLM feature agent; test NDCG@10 0.398 → 0.457, paired bootstrap CI [0.043; 0.075]; 100/100 |
 | D. AI analyst agent context | `final/D_agent_context/` | Agent context + diagnosis of five order-drop cases (data quality, seasonality, traffic, conversion); 100/100 |
+| Quiz | `final/Quiz/` | 25 test questions in five blocks (analytics as a decision system, agent data and context, experiments, models and metrics, agents) with chosen answers and explanations, in Russian and English; contest verdicts not recorded |
