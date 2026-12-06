@@ -56,7 +56,7 @@ Requires Python 3.10+ and a g++ version that supports C++20. Section 2 of `B_inh
 
 | Task | Directory | Approach |
 |---|---|---|
-| A. Methodological context | `final/A_methodological_context/` | 9 method cards covering all 5 business cases: metric decomposition, STL + change points, switchback, cluster-randomized experiment, staggered DiD, synthetic control, ITS/CausalImpact, fuzzy RDD, tie-breaker design |
+| A. Methodological context | `final/A_methodological_context/` | 8 method cards covering all 5 business cases; case 3 (regional rollout with staggered dates and different trends) solved with generalized synthetic control; 100/100 |
 | B. Experiments | `final/B_experiments/` | CUPED with protocol θ, Welch 95% CI, one-sided complaint bound, sample-size plan; only exp_03 launches; 100/100 |
 | C. Honest recommendations | `final/C_honest_recommendations/` | NDCG/AUC without sklearn, leak check, LLM feature agent; test NDCG@10 0.398 → 0.457, paired bootstrap CI [0.043; 0.075]; 100/100 |
 | D. AI analyst agent context | `final/D_agent_context/` | Agent context + diagnosis of five order-drop cases (data quality, seasonality, traffic, conversion); 100/100 |
